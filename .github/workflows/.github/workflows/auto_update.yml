@@ -1,0 +1,49 @@
+name: Auto Update E-Cig Info  # 工作流名称（自定义）
+on:
+  # 1. 定时运行：每小时更新一次（可修改，比如每天8点更新）
+  schedule:
+    - cron: '0 * * * *'  # cron表达式：分 时 日 月 周，*表示每单位，这里是每小时0分运行
+  # 2. 手动触发（可选，方便测试）
+  workflow_dispatch:
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest  # 运行环境（ubuntu最新版）
+    steps:
+      # 步骤1：拉取仓库代码
+      - name: Checkout Code
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false  # 关闭默认凭证
+
+      # 步骤2：设置Python环境
+      - name: Set Up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'  # Python版本（和本地一致）
+
+      # 步骤3：安装依赖包
+      - name: Install Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      # 步骤4：运行脚本生成HTML
+      - name: Run Script to Generate HTML
+        run: python rss_feeds.py
+
+      # 步骤5：提交代码到仓库（关键）
+      - name: Commit and Push Changes
+        uses: actions-js/push@master  # 简化的提交工具
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}  # GitHub自动生成的令牌，无需手动配置
+          branch: main  # 仓库的主分支（一般是main或master）
+          message: 'Auto update: ${{ github.run_id }} - ${{ steps.date.outputs.date }}'  # 提交信息
+
+      # 步骤6：部署到GitHub Pages（可选，若Pages已开启，这步可省略，GitHub会自动部署）
+      - name: Deploy to GitHub Pages
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./  # 部署根目录（包含index.html）
+          publish_branch: gh-pages  # 可选，若用gh-pages分支部署
